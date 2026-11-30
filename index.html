@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>クイズ得点ボード</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4efec,#140a0c);--panel:light-dark(#ffffff,#231317);--ink:light-dark(#1d1214,#f7ecee);
+  --mute:light-dark(#6d5a5e,#b9a3a8);--line:light-dark(#e3d8d5,#3a2328);
+  --red:#c8102e;--gold:#ffcc1a;--goldInk:#2a1b00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:700;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.top{background:var(--red);color:#fff;padding-bottom:22px}
+.top .wrap{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between}
+h1{font:400 clamp(28px,5vw,44px)/1.05 "Dela Gothic One",sans-serif;margin:0}
+.sync{margin:6px 0 0;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:50%;background:#ffd6dc;flex:none}
+.sync.live .dot{background:#7dff9f;box-shadow:0 0 0 3px rgba(125,255,159,.3)}
+.sync.warn .dot{background:var(--gold)}
+.share{background:rgba(255,255,255,.16);color:#fff;min-height:34px;padding:0 12px;font-size:13px}
+.steps{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.steps span{font-size:14px;margin-right:4px}
+.steps button{background:rgba(255,255,255,.14);color:#fff;min-width:56px;font-family:"Dela Gothic One",sans-serif;font-weight:400}
+.steps button[aria-pressed=true]{background:var(--gold);color:var(--goldInk)}
+.notice{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 16px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 0 var(--line)}
+.card.lead{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.head{display:flex;align-items:center;gap:8px}
+.chip{width:14px;height:14px;border-radius:50%;flex:none;background:var(--c)}
+.name{font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.rank{font-size:13px;color:var(--mute);white-space:nowrap}
+.card.lead .rank{color:var(--ink);font-weight:700}
+.score{font:400 clamp(48px,9vw,68px)/1.05 "Dela Gothic One",sans-serif;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.score small{font:700 16px "Noto Sans JP",sans-serif;color:var(--mute);margin-left:4px}
+.bump{animation:bump .35s ease}
+@keyframes bump{40%{transform:scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.bump{animation:none}}
+.ctl{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.ctl .minus{background:transparent;border:2px solid var(--line);min-height:56px}
+.ctl .plus{background:var(--gold);color:var(--goldInk);min-height:56px;font:400 22px "Dela Gothic One",sans-serif;box-shadow:0 4px 0 #c99800}
+.ctl .plus:active{transform:translateY(3px);box-shadow:0 1px 0 #c99800}
+.edit{display:none;gap:8px}
+.editing .edit{display:flex}.editing .ctl{display:none}
+.edit input{flex:1;font-size:16px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.edit .del{background:transparent;border:2px solid var(--red);color:var(--red);padding:0 12px}
+.empty{background:var(--panel);border:2px dashed var(--line);border-radius:18px;padding:28px 20px;text-align:center}
+.empty b{font:400 22px "Dela Gothic One",sans-serif;display:block;margin-bottom:4px}
+.tools{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-top:22px}
+#addForm{display:flex;gap:8px;flex:1 1 320px;max-width:520px}
+#addForm input{flex:1;font-size:16px;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+#addForm button{background:var(--red);color:#fff;white-space:nowrap}
+.toolbtns{display:flex;gap:8px;flex-wrap:wrap}
+.ghost{background:var(--panel);border:1px solid var(--line)}
+.ghost[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.hist h2{font:400 20px "Dela Gothic One",sans-serif;margin:28px 0 8px}
+#hist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+#hist li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+#hist .t{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+#hist .who{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hist .d{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#hist .d.neg{color:var(--red)}
+#hist button{min-height:36px;padding:0 10px;font-size:13px;background:transparent;border:1px solid var(--line);font-weight:500}
+.muted{color:var(--mute);font-size:14px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px;z-index:9}
+.overlay[hidden]{display:none}
+.dlg{background:var(--panel);border-radius:18px;padding:22px;max-width:380px;width:100%}
+.dlg p{margin:0 0 16px}
+.dlg .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.dlg .go{background:var(--red);color:#fff}
+#qr{display:grid;place-items:center;background:#fff;padding:14px;border-radius:12px;margin-bottom:12px}
+#qrUrl{word-break:break-all;font-size:13px;color:var(--mute);margin-bottom:14px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:10;max-width:90vw}
+.toast[hidden]{display:none}
+@media(max-width:600px){.steps{width:100%}.steps button{flex:1}}
+</style>
+</head>
+<body>
+<header class="top band"><div class="wrap">
+  <div>
+    <h1>クイズ得点ボード</h1>
+    <p class="sync" id="sync"><span class="dot"></span><span id="syncText">接続中…</span>
+      <button type="button" class="share" id="shareBtn">参加用QR・URL</button></p>
+  </div>
+  <div class="steps" role="group" aria-label="1回で動かす点数">
+    <span>1回の点数</span>
+    <button type="button" data-step="10" aria-pressed="true">10</button>
+    <button type="button" data-step="20" aria-pressed="false">20</button>
+    <button type="button" data-step="50" aria-pressed="false">50</button>
+    <button type="button" data-step="100" aria-pressed="false">100</button>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <p id="notice" class="notice" hidden></p>
+  <section id="board" class="board" aria-live="polite"></section>
+  <div id="empty" class="empty" hidden><b>参加者がまだいません</b><span class="muted">下の欄に名前を入れて「追加」すると、得点パネルができます。</span></div>
+  <section class="tools">
+    <form id="addForm" autocomplete="off">
+      <input id="newName" maxlength="20" placeholder="参加者の名前（例：チームA）" aria-label="参加者の名前">
+      <button type="submit">追加</button>
+    </form>
+    <div class="toolbtns">
+      <button type="button" class="ghost" id="editBtn" aria-pressed="false">名前の変更・削除</button>
+      <button type="button" class="ghost" id="resetBtn">得点をリセット</button>
+    </div>
+  </section>
+  <section class="hist">
+    <h2>最近の操作</h2>
+    <ol id="hist"></ol>
+    <p class="muted" id="histEmpty">まだ操作はありません。間違えたら、ここから取り消せます。</p>
+  </section>
+</div></main>
+
+<div class="overlay" id="overlay" hidden><div class="dlg" role="dialog" aria-modal="true">
+  <p id="dlgText"></p>
+  <div class="row"><button type="button" class="ghost" id="dlgNo">やめる</button><button type="button" class="go" id="dlgYes">実行</button></div>
+</div></div>
+<div class="overlay" id="qrBox" hidden><div class="dlg" role="dialog" aria-modal="true">
+  <p><b>このQRコードかURLで参加できます</b></p>
+  <div id="qr"></div>
+  <div id="qrUrl"></div>
+  <div class="row"><button type="button" class="ghost" id="copyBtn">URLをコピー</button><button type="button" class="go" id="qrClose">閉じる</button></div>
+</div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module">
+/* ============================================================
+   ▼▼▼ ここに Firebase の設定を貼り付けてください ▼▼▼
+   （Firebase コンソール → プロジェクトの設定 → マイアプリ → SDK の設定と構成）
+   databaseURL が入っていることを確認してください。
+   ============================================================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyBMbmPBPWZ7HE8bnkhvO5oFbOiFBqRxX8g",
+  authDomain: "quiz-d64ba.firebaseapp.com",
+  databaseURL: "https://quiz-d64ba-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "quiz-d64ba",
+  storageBucket: "quiz-d64ba.firebasestorage.app",
+  messagingSenderId: "856210650591",
+  appId: "1:856210650591:web:225261c197d8ce8bfa006a"
+};
+/* ▲▲▲ 設定はここまで ▲▲▲ */
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getDatabase, ref, onValue, update, push, remove, set, increment, query, limitToLast }
+  from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+
+const $ = id => document.getElementById(id);
+const COLORS = ['#e4572e','#2e86de','#20a464','#a55eea','#f39c12','#e84393','#00a8a8','#8d6e63','#5c6bc0','#c0392b'];
+const S = { players: [], log: [], step: 10, editing: false };
+const cards = new Map(), lastShown = {};
+const fmt = n => n.toLocaleString('ja-JP');
+const num = v => (typeof v === 'number' && isFinite(v)) ? v : 0;
+const str = v => typeof v === 'string' ? v : '';
+
+// ルーム名：URL の #以降（例 …/#family）。無ければ main
+const room = (location.hash.slice(1).toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,24)) || 'main';
+addEventListener('hashchange', () => location.reload());
+
+function toast(m){ const t=$('toast'); t.textContent=m; t.hidden=false; clearTimeout(toast.h); toast.h=setTimeout(()=>t.hidden=true,3200); }
+function ask(text){ return new Promise(res=>{ $('dlgText').textContent=text; $('overlay').hidden=false; $('dlgYes').focus();
+  const done=v=>{ $('overlay').hidden=true; res(v); }; $('dlgYes').onclick=()=>done(true); $('dlgNo').onclick=()=>done(false); }); }
+function setSync(cls,text){ $('sync').className='sync '+cls; $('syncText').textContent=text; }
+
+if (!firebaseConfig.databaseURL || firebaseConfig.apiKey.startsWith('ここに')) {
+  setSync('warn','未設定');
+  $('notice').textContent='Firebase の設定がまだ貼り付けられていません。index.html の上のほうにある firebaseConfig を、ご自分の Firebase プロジェクトの値に置き換えてください。';
+  $('notice').hidden=false;
+  throw new Error('firebaseConfig not set');
+}
+
+const db = getDatabase(initializeApp(firebaseConfig));
+const R = p => ref(db, `rooms/${room}${p ? '/'+p : ''}`);
+
+/* ---------- 描画 ---------- */
+function render(){
+  const scores = S.players.map(p=>p.score);
+  const sorted = [...new Set(scores)].sort((a,b)=>b-a);
+  const ids = new Set(S.players.map(p=>p.id));
+  for (const [id,el] of cards) if (!ids.has(id)){ el.remove(); cards.delete(id); }
+  S.players.forEach((p,i)=>{
+    let el = cards.get(p.id);
+    if (!el){
+      el = document.createElement('article'); el.className='card'; el.dataset.id=p.id;
+      el.innerHTML='<div class="head"><span class="chip"></span><span class="name"></span><span class="rank"></span></div>'+
+        '<div class="score"><span class="v"></span><small>点</small></div>'+
+        '<div class="ctl"><button type="button" class="minus" data-act="tap" data-sign="-1"></button><button type="button" class="plus" data-act="tap" data-sign="1"></button></div>'+
+        '<div class="edit"><input maxlength="20" aria-label="名前を変更"><button type="button" class="del" data-act="del">削除</button></div>';
+      cards.set(p.id, el);
+    }
+    $('board').appendChild(el);
+    el.style.setProperty('--c', COLORS[i % COLORS.length]);
+    el.querySelector('.name').textContent = p.name || '（名前なし）';
+    el.querySelector('.rank').textContent = (sorted.indexOf(p.score)+1)+'位';
+    el.classList.toggle('lead', S.players.length>1 && p.score===sorted[0] && p.score>0);
+    if (lastShown[p.id]!==undefined && lastShown[p.id]!==p.score){ const sc=el.querySelector('.score'); sc.classList.remove('bump'); void sc.offsetWidth; sc.classList.add('bump'); }
+    lastShown[p.id]=p.score;
+    el.querySelector('.v').textContent = fmt(p.score);
+    const [mi,pl] = el.querySelectorAll('.ctl button');
+    mi.textContent='−'+S.step; pl.textContent='+'+S.step;
+    mi.setAttribute('aria-label', `${p.name} から ${S.step}点引く`); pl.setAttribute('aria-label', `${p.name} に ${S.step}点足す`);
+    el.classList.toggle('editing', S.editing);
+    const inp = el.querySelector('.edit input'); if (document.activeElement!==inp) inp.value=p.name;
+  });
+  $('empty').hidden = S.players.length>0;
+  renderHist();
+}
+function renderHist(){
+  const ol=$('hist'); ol.textContent='';
+  const list=[...S.log].sort((a,b)=>b.t-a.t);
+  for (const e of list){
+    const li=document.createElement('li');
+    const d=new Date(e.t), tm=document.createElement('span'); tm.className='t';
+    tm.textContent=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0');
+    const cur=S.players.find(p=>p.id===e.p);
+    const who=document.createElement('span'); who.className='who'; who.textContent=cur?cur.name:(e.name+'（削除済み）');
+    const dv=document.createElement('span'); dv.className='d'+(e.d<0?' neg':''); dv.textContent=(e.d>0?'+':'−')+fmt(Math.abs(e.d));
+    const b=document.createElement('button'); b.type='button'; b.textContent='取り消し'; b.dataset.ev=e.id;
+    li.append(tm,who,dv,b); ol.appendChild(li);
+  }
+  $('histEmpty').hidden=list.length>0;
+}
+
+/* ---------- 同期 ---------- */
+onValue(ref(db,'.info/connected'), s=>{
+  if (s.val()===true) setSync('live',`同期中（ルーム: ${room}）`);
+  else setSync('warn','接続が切れています。再接続を待っています…');
+});
+onValue(R('players'), s=>{
+  const v=s.val()||{};
+  S.players=Object.entries(v).map(([id,x])=>({id,name:str(x&&x.name).slice(0,20),score:num(x&&x.score),order:num(x&&x.order)}))
+    .sort((a,b)=>a.order-b.order||(a.id<b.id?-1:1));
+  render();
+}, ()=>setSync('warn','読み込めませんでした。Firebase のルールを確認してください。'));
+onValue(query(R('log'),limitToLast(30)), s=>{
+  const v=s.val()||{};
+  S.log=Object.entries(v).map(([id,x])=>({id,p:str(x&&x.p),name:str(x&&x.name),d:num(x&&x.d),t:num(x&&x.t)}));
+  renderHist();
+});
+
+/* ---------- 操作 ---------- */
+const fail = ()=>toast('保存できませんでした。通信状態を確認してください。');
+function tap(id, sign){
+  const p=S.players.find(x=>x.id===id); if(!p) return;
+  const d=sign*S.step, key=push(R('log')).key;
+  update(R(), { [`players/${id}/score`]: increment(d), [`log/${key}`]: {p:id, name:p.name, d, t:Date.now()} }).catch(fail);
+}
+document.querySelectorAll('.steps button').forEach(b=>b.addEventListener('click',()=>{
+  S.step=+b.dataset.step;
+  document.querySelectorAll('.steps button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+  render();
+}));
+$('board').addEventListener('click', async ev=>{
+  const b=ev.target.closest('button'); if(!b) return;
+  const id=b.closest('.card').dataset.id;
+  if (b.dataset.act==='tap') tap(id,+b.dataset.sign);
+  if (b.dataset.act==='del'){
+    const p=S.players.find(x=>x.id===id);
+    if (await ask(`「${p?p.name:''}」を削除しますか？ この人の得点も消えます。`)) remove(R('players/'+id)).catch(fail);
+  }
+});
+$('board').addEventListener('change', ev=>{
+  const inp=ev.target; if(inp.tagName!=='INPUT') return;
+  const id=inp.closest('.card').dataset.id, p=S.players.find(x=>x.id===id), name=inp.value.trim().slice(0,20);
+  if(!name||!p||p.name===name){ inp.value=p?p.name:''; return; }
+  set(R(`players/${id}/name`), name).then(()=>toast('名前を変更しました。')).catch(fail);
+});
+$('addForm').addEventListener('submit', ev=>{
+  ev.preventDefault();
+  const name=$('newName').value.trim().slice(0,20); if(!name) return;
+  $('newName').value='';
+  set(push(R('players')), {name, score:0, order:Date.now()}).catch(fail);
+});
+$('editBtn').addEventListener('click',()=>{ S.editing=!S.editing; $('editBtn').setAttribute('aria-pressed',S.editing); render(); });
+$('resetBtn').addEventListener('click', async ()=>{
+  if (!await ask('全員の得点を 0 に戻します。参加者はそのまま残ります。よろしいですか？')) return;
+  const u={ log:null }; S.players.forEach(p=>u[`players/${p.id}/score`]=0);
+  update(R(),u).then(()=>toast('得点をリセットしました。')).catch(fail);
+});
+$('hist').addEventListener('click', ev=>{
+  const b=ev.target.closest('button[data-ev]'); if(!b) return;
+  const e=S.log.find(x=>x.id===b.dataset.ev); if(!e) return;
+  b.disabled=true;
+  const u={ [`log/${e.id}`]: null };
+  if (S.players.some(p=>p.id===e.p)) u[`players/${e.p}/score`]=increment(-e.d);
+  update(R(),u).catch(()=>{ b.disabled=false; fail(); });
+});
+
+/* ---------- 参加用 QR ---------- */
+let qrMade=false;
+$('shareBtn').addEventListener('click',()=>{
+  const url=location.href.split('#')[0]+(room==='main'?'':'#'+room);
+  $('qrUrl').textContent=url;
+  if(!qrMade && window.QRCode){ new QRCode($('qr'),{text:url,width:200,height:200}); qrMade=true; }
+  $('qrBox').hidden=false;
+});
+$('qrClose').addEventListener('click',()=>$('qrBox').hidden=true);
+$('copyBtn').addEventListener('click',()=>navigator.clipboard.writeText($('qrUrl').textContent).then(()=>toast('URLをコピーしました。'),()=>toast('コピーできませんでした。')));
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ $('qrBox').hidden=true; if(!$('overlay').hidden) $('dlgNo').click(); } });
+</script>
+</body>
+</html>
