@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>早押しボタン</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4efec,#140a0c);--panel:light-dark(#ffffff,#231317);--ink:light-dark(#1d1214,#f7ecee);
+  --mute:light-dark(#6d5a5e,#b9a3a8);--line:light-dark(#e3d8d5,#3a2328);
+  --red:#c8102e;--gold:#ffcc1a;--goldInk:#2a1b00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(16px,3vw,36px) max(4vw,14px)}
+.wrap{max-width:900px;margin:0 auto}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:700;touch-action:manipulation}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{cursor:not-allowed}
+.top{background:var(--red);color:#fff}
+.top .wrap{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:flex-end;justify-content:space-between}
+h1{font:400 clamp(26px,5vw,40px)/1.05 "Dela Gothic One",sans-serif;margin:0}
+.sync{margin:6px 0 0;font-size:14px;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:#ffd6dc}
+.sync.live .dot{background:#7dff9f;box-shadow:0 0 0 3px rgba(125,255,159,.3)}
+.sync.warn .dot{background:var(--gold)}
+.top a{color:#fff;font-size:14px;font-weight:700;background:rgba(255,255,255,.16);padding:8px 12px;border-radius:10px;text-decoration:none;white-space:nowrap}
+.notice{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 16px}
+.me{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.me label{font-weight:700}
+.me input{flex:1 1 200px;font-size:16px;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.stage{display:grid;place-items:center;padding:18px 0 8px}
+#buzz{width:min(72vw,300px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff5a6e,var(--red) 55%,#8a0a1f);
+  color:#fff;font:400 clamp(30px,8vw,46px)/1.1 "Dela Gothic One",sans-serif;box-shadow:0 12px 0 #6e0718,0 18px 30px rgba(0,0,0,.3);transition:transform .06s}
+#buzz:active:not(:disabled){transform:translateY(8px);box-shadow:0 4px 0 #6e0718,0 8px 16px rgba(0,0,0,.3)}
+#buzz:disabled{background:radial-gradient(circle at 35% 30%,#bbb,#888 60%,#555);box-shadow:0 6px 0 #444}
+#buzz.done{background:radial-gradient(circle at 35% 30%,#ffe066,var(--gold) 55%,#c99800);color:var(--goldInk);box-shadow:0 6px 0 #8a6a00}
+#state{text-align:center;font-weight:700;min-height:1.6em;margin:16px 0 0}
+.muted{color:var(--mute);font-size:14px}
+h2{font:400 22px "Dela Gothic One",sans-serif;margin:24px 0 8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#reset{background:var(--ink);color:var(--bg);font:700 15px "Noto Sans JP",sans-serif}
+#order{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#order li{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 16px}
+#order li.first{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+#order li.mine{font-weight:700}
+#order .n{font:400 28px "Dela Gothic One",sans-serif;min-width:2.4em;white-space:nowrap}
+#order .nm{flex:1;font-size:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#order .dt{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{text-align:center;color:var(--mute);padding:18px;border:2px dashed var(--line);border-radius:14px}
+.flash{animation:fl .5s ease}
+@keyframes fl{0%{background:var(--gold)}}
+@media(prefers-reduced-motion:reduce){.flash{animation:none}#buzz{transition:none}}
+</style>
+</head>
+<body>
+<header class="top band"><div class="wrap">
+  <div>
+    <h1>早押しボタン</h1>
+    <p class="sync" id="sync"><span class="dot"></span><span id="syncText">接続中…</span></p>
+  </div>
+  <a id="boardLink" href="index.html">得点ボードへ</a>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <p id="notice" class="notice" hidden></p>
+  <div class="me">
+    <label for="myName">あなたの名前</label>
+    <input id="myName" maxlength="20" placeholder="例：チームA" list="names" autocomplete="off">
+    <datalist id="names"></datalist>
+  </div>
+  <p class="muted">得点ボードの参加者名が候補に出ます。PCではスペースキーでも押せます。</p>
+
+  <div class="stage">
+    <button type="button" id="buzz" disabled>押す！</button>
+  </div>
+  <p id="state" aria-live="assertive"></p>
+
+  <h2>押した順 <button type="button" id="reset">次の問題へ（リセット）</button></h2>
+  <ol id="order"></ol>
+  <p id="empty" class="empty">まだ誰も押していません</p>
+</div></main>
+
+<script type="module">
+/* ▼ index.html と同じ Firebase の設定です（変更したら両方そろえてください） ▼ */
+const firebaseConfig = {
+  apiKey: "AIzaSyBMbmPBPWZ7HE8bnkhvO5oFbOiFBqRxX8g",
+  authDomain: "quiz-d64ba.firebaseapp.com",
+  databaseURL: "https://quiz-d64ba-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "quiz-d64ba",
+  storageBucket: "quiz-d64ba.firebasestorage.app",
+  messagingSenderId: "856210650591",
+  appId: "1:856210650591:web:225261c197d8ce8bfa006a"
+};
+/* ▲ ここまで ▲ */
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getDatabase, ref, onValue, update, runTransaction, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+
+const $ = id => document.getElementById(id);
+const str = v => typeof v === 'string' ? v : '';
+const room = (location.hash.slice(1).toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,24)) || 'main';
+addEventListener('hashchange', () => location.reload());
+$('boardLink').href = 'index.html' + (room === 'main' ? '' : '#' + room);
+
+// この端末の ID と名前（端末に覚えておく）
+const store = { get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} } };
+let cid = store.get('buzz-cid');
+if (!cid || !/^[a-z0-9]{8,24}$/.test(cid)) { cid = (Date.now().toString(36) + Math.random().toString(36).slice(2,10)).slice(0,20); store.set('buzz-cid', cid); }
+$('myName').value = store.get('buzz-name') || '';
+
+const db = getDatabase(initializeApp(firebaseConfig));
+const R = p => ref(db, `rooms/${room}/${p}`);
+let presses = [], connected = false, busy = false, prevCount = 0;
+
+/* 効果音（最初に押されたとき） */
+let ac = null;
+function unlockAudio(){ try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); if (ac.state==='suspended') ac.resume(); }catch(e){} }
+function beep(){ if(!ac) return; try{ const o=ac.createOscillator(), g=ac.createGain(); o.type='square'; o.frequency.value=880;
+  g.gain.setValueAtTime(.15,ac.currentTime); g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.35);
+  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime+.36); }catch(e){} }
+document.addEventListener('pointerdown', unlockAudio, { once:true });
+
+function render(){
+  const name = $('myName').value.trim();
+  const mineIdx = presses.findIndex(p=>p.id===cid);
+  const b = $('buzz');
+  b.classList.toggle('done', mineIdx>=0);
+  if (mineIdx>=0){ b.textContent = (mineIdx+1)+'番'; b.disabled = true; $('state').textContent = `${mineIdx+1}番目に押しました`; }
+  else { b.textContent='押す！'; b.disabled = !name || !connected || busy;
+    $('state').textContent = !name ? '先に名前を入れてください' : (!connected ? '接続を待っています…' : ''); }
+
+  const ol=$('order'); ol.textContent='';
+  const t0 = presses.length ? presses[0].t : 0;
+  presses.forEach((p,i)=>{
+    const li=document.createElement('li');
+    if(i===0) li.className='first';
+    if(p.id===cid) li.classList.add('mine');
+    const n=document.createElement('span'); n.className='n'; n.textContent=(i+1)+'番';
+    const nm=document.createElement('span'); nm.className='nm'; nm.textContent=p.name+(p.id===cid?'（あなた）':'');
+    const dt=document.createElement('span'); dt.className='dt'; dt.textContent = i===0 ? 'いちばん' : '+'+((p.t-t0)/1000).toFixed(2)+'秒';
+    li.append(n,nm,dt); ol.appendChild(li);
+  });
+  $('empty').hidden = presses.length>0;
+}
+
+onValue(ref(db,'.info/connected'), s=>{
+  connected = s.val()===true;
+  $('sync').className = 'sync '+(connected?'live':'warn');
+  $('syncText').textContent = connected ? `同期中（ルーム: ${room}）` : '接続が切れています。再接続を待っています…';
+  render();
+});
+onValue(R('buzz/presses'), s=>{
+  const v = s.val()||{};
+  presses = Object.entries(v).map(([id,x])=>({ id, name:str(x&&x.name).slice(0,20)||'だれか', t: typeof (x&&x.t)==='number' ? x.t : Infinity }))
+    .sort((a,b)=>a.t-b.t || (a.id<b.id?-1:1));
+  if (prevCount===0 && presses.length>0) beep();
+  prevCount = presses.length;
+  render();
+  const first = $('order').firstElementChild; if (first && presses.length===1) first.classList.add('flash');
+}, ()=>{ $('notice').textContent='読み込めませんでした。Firebase のルールに早押し用の設定が入っているか確認してください。'; $('notice').hidden=false; });
+onValue(R('players'), s=>{
+  const dl=$('names'); dl.textContent='';
+  Object.values(s.val()||{}).forEach(p=>{ const o=document.createElement('option'); o.value=str(p&&p.name); dl.appendChild(o); });
+});
+
+async function press(){
+  const name = $('myName').value.trim().slice(0,20);
+  if (!name || busy || presses.some(p=>p.id===cid)) return;
+  unlockAudio();
+  busy = true; render();
+  try{
+    await runTransaction(R('buzz/presses/'+cid), cur => cur === null ? { name, t: serverTimestamp() } : undefined);
+  }catch(e){ $('state').textContent='送れませんでした。もう一度押してください。'; }
+  busy = false; render();
+}
+$('buzz').addEventListener('click', press);
+document.addEventListener('keydown', e=>{
+  if (e.code==='Space' && document.activeElement!==$('myName')) { e.preventDefault(); press(); }
+});
+$('myName').addEventListener('input', ()=>{ store.set('buzz-name', $('myName').value.trim()); render(); });
+$('reset').addEventListener('click', ()=>{
+  if (!presses.length) return;
+  const u={}; presses.forEach(p=>u['buzz/presses/'+p.id]=null);
+  update(ref(db,`rooms/${room}`), u).catch(()=>{ $('state').textContent='リセットできませんでした。'; });
+});
+</script>
+</body>
+</html>
