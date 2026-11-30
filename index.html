@@ -90,7 +90,8 @@ h1{font:400 clamp(28px,5vw,44px)/1.05 "Dela Gothic One",sans-serif;margin:0}
   <div>
     <h1>クイズ得点ボード</h1>
     <p class="sync" id="sync"><span class="dot"></span><span id="syncText">接続中…</span>
-      <button type="button" class="share" id="shareBtn">参加用QR・URL</button></p>
+      <button type="button" class="share" id="shareBtn">参加用QR・URL</button>
+      <a class="share" id="buzzLink" href="buzzer.html" style="display:inline-flex;align-items:center;text-decoration:none;border-radius:12px;font-weight:700">早押しボタンへ</a></p>
   </div>
   <div class="steps" role="group" aria-label="1回で動かす点数">
     <span>1回の点数</span>
@@ -166,6 +167,7 @@ const str = v => typeof v === 'string' ? v : '';
 // ルーム名：URL の #以降（例 …/#family）。無ければ main
 const room = (location.hash.slice(1).toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,24)) || 'main';
 addEventListener('hashchange', () => location.reload());
+$('buzzLink').href = 'buzzer.html' + (room === 'main' ? '' : '#' + room);
 
 function toast(m){ const t=$('toast'); t.textContent=m; t.hidden=false; clearTimeout(toast.h); toast.h=setTimeout(()=>t.hidden=true,3200); }
 function ask(text){ return new Promise(res=>{ $('dlgText').textContent=text; $('overlay').hidden=false; $('dlgYes').focus();
